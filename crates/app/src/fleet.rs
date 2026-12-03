@@ -5,8 +5,8 @@ mod snapshot;
 
 use std::sync::Arc;
 
-use claviron_runtime::AppState;
 use claviron_runtime::registry;
+use claviron_runtime::{AppState, RunMode};
 pub use manager::{
     FleetApplicationManager, FleetApplicationManagerError,
     FleetApplicationManagerResult,
@@ -110,11 +110,9 @@ fn local_member(state: &AppState) -> claviron_orbit::service::FleetMember {
     FleetMember {
         node_id: state.fleet_node_id().raw(),
         role: match state.run_mode() {
-            claviron_runtime::RunMode::Master => FleetMemberRole::Master,
-            claviron_runtime::RunMode::Worker(_) => FleetMemberRole::Worker,
-            claviron_runtime::RunMode::Standalone => {
-                FleetMemberRole::Standalone
-            }
+            RunMode::Master => FleetMemberRole::Master,
+            RunMode::Worker(_) => FleetMemberRole::Worker,
+            RunMode::Standalone => FleetMemberRole::Standalone,
         },
     }
 }
