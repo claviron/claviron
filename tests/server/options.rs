@@ -1,4 +1,4 @@
-use super::{EnvironmentChoice, ServerOptions};
+use super::ServerOptions;
 
 #[test]
 fn registration_callbacks_append_in_order_and_stop_on_failure() {
@@ -41,24 +41,13 @@ fn typed_services_and_callbacks_compose_without_initializing_a_server() {
 }
 
 #[test]
-fn production_is_only_chosen_explicitly() {
-    use claviron_runtime::env::PRODUCTION;
+fn production_is_a_named_environment() {
     let options = ServerOptions::new();
-    assert!(matches!(options.environment, EnvironmentChoice::Local));
-    assert_eq!(
-        options.resolved_environment().unwrap(),
-        claviron_runtime::env::LOCAL
-    );
-    assert_eq!(
-        ServerOptions::new().production().resolved_environment().unwrap(),
-        PRODUCTION
-    );
-    for name in [PRODUCTION, "Production", "PRODUCTION"] {
-        assert!(
-            ServerOptions::new().environment(name).validate_primary().is_err(),
-            "{name} cannot be named"
-        );
-    }
+    assert_eq!(options.environment, claviron_runtime::env::LOCAL);
+    assert_eq!(crate::Options::default().environment, options.environment);
+    let named = options.clone().environment("production");
+    named.validate_primary().unwrap();
+    assert_eq!(options.production().environment, named.environment);
 }
 
 #[test]

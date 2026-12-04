@@ -59,25 +59,12 @@ where
 /// applications may fill it from their own CLI, config, installer defaults, or
 /// code. Worker processes ignore these primary-entry values and use the
 /// supervisor's validated internal bootstrap envelope instead.
-/// Which `.env.<environment>` a primary process selects, and so whether it
-/// is in production. A launch script or service manager supplies it.
-#[derive(Clone, Debug, Default)]
-enum EnvironmentChoice {
-    /// [`claviron_runtime::env::LOCAL`]: nothing was selected.
-    #[default]
-    Local,
-    /// A named environment. Never `production`.
-    Named(String),
-    /// [`claviron_runtime::env::PRODUCTION`], chosen only explicitly.
-    Production,
-}
-
 #[derive(Clone, Debug)]
 pub struct ServerOptions {
     config_dir: PathBuf,
     name: Option<ServerName>,
     fleet_name: FleetName,
-    environment: EnvironmentChoice,
+    environment: String,
     #[cfg(feature = "supervisor")]
     workers: Workers,
     launch: LaunchBlob,
@@ -91,7 +78,7 @@ impl Default for ServerOptions {
             config_dir: PathBuf::from("config"),
             name: None,
             fleet_name: FleetName::from(DEFAULT_FLEET_NAME),
-            environment: EnvironmentChoice::Local,
+            environment: claviron_runtime::env::LOCAL.to_owned(),
             #[cfg(feature = "supervisor")]
             workers: Workers::Count(0),
             launch: LaunchBlob::default(),
@@ -133,45 +120,19 @@ impl ServerOptions {
         self
     }
 
-    /// Select `.env.<environment>` after `.env`. Without this or
-    /// [`production`](Self::production) the environment is
-    /// [`local`](claviron_runtime::env::LOCAL). `production` cannot be named
-    /// here: production is only ever chosen explicitly, so a typo cannot
-    /// select it. This immutable choice is carried to every worker.
+    /// Select `.env.<environment>` after `.env`, defaulting to `local`.
+    /// Workers inherit the selected name.
     pub fn environment(
         mut self,
         environment: impl Into<String>,
     ) -> Self {
-        self.environment = EnvironmentChoice::Named(environment.into());
+        self.environment = environment.into();
         self
     }
 
-    /// Run in production: select `.env.production` after `.env`, and make
-    /// [`AppState::is_production`](claviron_runtime::AppState::is_production)
-    /// true in this process and its workers. A deployment's service manager
-    /// passes this; nothing infers it.
-    pub fn production(mut self) -> Self {
-        self.environment = EnvironmentChoice::Production;
-        self
-    }
-
-    /// The environment name this primary process runs under.
-    fn resolved_environment(&self) -> registry::Result<String> {
-        use claviron_runtime::env::PRODUCTION;
-        match &self.environment {
-            EnvironmentChoice::Production => Ok(PRODUCTION.to_owned()),
-            EnvironmentChoice::Named(name)
-                if name.eq_ignore_ascii_case(PRODUCTION) =>
-            {
-                Err(registry::Error::msg(format!(
-                    "the {PRODUCTION} environment is chosen explicitly (--production), never by name"
-                )))
-            }
-            EnvironmentChoice::Named(name) => Ok(name.clone()),
-            EnvironmentChoice::Local => {
-                Ok(claviron_runtime::env::LOCAL.to_owned())
-            }
-        }
+    /// Alias for `environment("production")`.
+    pub fn production(self) -> Self {
+        self.environment(claviron_runtime::env::PRODUCTION)
     }
 
     /// What this launch decided, for its workers to inherit.
@@ -229,7 +190,7 @@ impl ServerOptions {
 
     fn validate_primary(&self) -> registry::Result<()> {
         claviron_runtime::env::ConfigEnvironment::validate_environment(
-            &self.resolved_environment()?,
+            &self.environment,
         )
         .map_err(|error| registry::Error::msg(error.to_string()))?;
         self.signals.validate().map_err(registry::Error::msg)?;
@@ -343,7 +304,7 @@ where
         self
     }
 
-    /// Run in production; see [`ServerOptions::production`].
+    /// Alias for `environment("production")`.
     pub fn production(mut self) -> Self {
         self.options = self.options.production();
         self
@@ -461,8 +422,6 @@ where
         self,
         check: bool,
     ) -> registry::Result<AppState> {
-        // A primary process's own choice; a worker takes its master's.
-        let primary_environment = self.options.resolved_environment();
         #[cfg(feature = "supervisor")]
         let entry = ProcessEntry::detect()
             .map_err(|err| registry::Error::msg(err.to_string()))?;
@@ -546,7 +505,7 @@ where
                     self.options.name.map(Arc::from),
                     Arc::from(self.options.fleet_name),
                     self.options.config_dir,
-                    primary_environment?,
+                    self.options.environment,
                 )
             }
             ProcessEntry::Worker(ref worker) => (
@@ -583,7 +542,7 @@ where
                 self.options.name.map(Arc::from),
                 Arc::from(self.options.fleet_name),
                 self.options.config_dir,
-                primary_environment?,
+                self.options.environment,
             )
         };
 

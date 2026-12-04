@@ -28,8 +28,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-/// The environment a production process runs under. It is only ever chosen
-/// explicitly (`--production`), never by name, and nothing infers it.
+/// The conventional name for the production environment.
 pub const PRODUCTION: &str = "production";
 
 /// The environment a process runs under when none is selected.

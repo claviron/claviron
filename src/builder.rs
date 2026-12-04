@@ -7,11 +7,12 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use claviron_runtime::env::LOCAL;
 use claviron_runtime::registry;
 use claviron_runtime::{AppState, ApplicationBuild, FleetName, ServerName};
 
 use crate::server::{Server, ServerOptions};
-use crate::{Definition, Error, Feature};
+use crate::{Definition, Feature};
 
 /// The binary's own Cargo package. Write it with [`package!`](crate::package).
 #[derive(Clone, Copy, Debug)]
@@ -37,26 +38,45 @@ macro_rules! package {
 /// The options every Claviron binary takes.
 ///
 /// [`Claviron::from_args`] reads them from the command line. A binary with a
-/// command line of its own fills them itself.
+/// command line of its own can flatten these options into its parser.
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "cli", derive(clap::Args))]
 pub struct Options {
     /// The directory configuration is read from. Relative to the working
     /// directory.
+    #[cfg_attr(
+        feature = "cli",
+        arg(short = 'c', long, value_name = "DIR", default_value = "config")
+    )]
     pub config_dir: PathBuf,
-    /// The instance's name. Without one it is the package's name.
+    /// The instance's name. The launcher can supply a default.
+    #[cfg_attr(feature = "cli", arg(short = 'n', long, value_name = "NAME", value_parser = str::parse::<ServerName>))]
     pub name: Option<ServerName>,
     /// The Orbit fleet to join. Without one it is the binary's own
     /// ([`Claviron::in_fleet`]), or Claviron's default.
+    #[cfg_attr(feature = "cli", arg(short = 'f', long, value_name = "NAME", value_parser = str::parse::<FleetName>))]
     pub fleet: Option<FleetName>,
     /// Worker processes; zero runs standalone.
     #[cfg(feature = "supervisor")]
+    #[cfg_attr(
+        feature = "cli",
+        arg(
+            long,
+            visible_alias = "worker-count",
+            value_name = "COUNT",
+            default_value_t
+        )
+    )]
     pub workers: u8,
-    /// Select `.env.<environment>` after `.env`. Never `production`.
-    pub environment: Option<String>,
-    /// Run in production. Only ever chosen explicitly.
-    pub production: bool,
+    /// Select `.env.<environment>` after `.env`, defaulting to `local`.
+    #[cfg_attr(feature = "cli", arg(long, value_name = "NAME", default_value = LOCAL))]
+    pub environment: String,
     /// Check the configuration and run nothing.
+    #[cfg_attr(feature = "cli", arg(short = 't', long))]
     pub check_config: bool,
+    /// Version supplied by the application for management clients.
+    #[cfg_attr(feature = "cli", arg(skip))]
+    pub application_version: Option<&'static str>,
 }
 
 impl Default for Options {
@@ -67,9 +87,9 @@ impl Default for Options {
             fleet: None,
             #[cfg(feature = "supervisor")]
             workers: 0,
-            environment: None,
-            production: false,
+            environment: LOCAL.to_owned(),
             check_config: false,
+            application_version: None,
         }
     }
 }
@@ -80,76 +100,12 @@ impl Options {
     /// `--version` and a malformed line end the process, as they do for any
     /// command.
     fn from_args(package: Package) -> Self {
-        use clap::{Arg, ArgAction, Command, value_parser};
+        use clap::{Args, Command, FromArgMatches};
 
-        let command = Command::new(package.name)
-            .version(package.version)
-            .arg(
-                Arg::new("config-dir")
-                    .long("config-dir")
-                    .value_name("DIR")
-                    .default_value("config")
-                    .value_parser(value_parser!(PathBuf))
-                    .help("Directory configuration is read from"),
-            )
-            .arg(
-                Arg::new("name")
-                    .long("name")
-                    .value_name("NAME")
-                    .value_parser(str::parse::<ServerName>)
-                    .help("Instance name [default: the package name]"),
-            )
-            .arg(
-                Arg::new("fleet")
-                    .long("fleet")
-                    .value_name("NAME")
-                    .value_parser(str::parse::<FleetName>)
-                    .help("Orbit fleet to join"),
-            )
-            .arg(
-                Arg::new("environment")
-                    .long("environment")
-                    .value_name("NAME")
-                    .conflicts_with("production")
-                    .help("Select .env.NAME after .env"),
-            )
-            .arg(
-                Arg::new("production")
-                    .long("production")
-                    .action(ArgAction::SetTrue)
-                    .help("Run in production"),
-            )
-            .arg(
-                Arg::new("check-config")
-                    .long("check-config")
-                    .action(ArgAction::SetTrue)
-                    .help("Check the configuration and run nothing"),
-            );
-        #[cfg(feature = "supervisor")]
-        let command = command.arg(
-            Arg::new("workers")
-                .long("workers")
-                .value_name("COUNT")
-                .default_value("0")
-                .value_parser(value_parser!(u8))
-                .help("Worker processes; zero runs standalone"),
-        );
-
-        let mut matches = command.get_matches();
-        Self {
-            config_dir: matches
-                .remove_one("config-dir")
-                .expect("config-dir has a default"),
-            name: matches.remove_one("name"),
-            fleet: matches.remove_one("fleet"),
-            #[cfg(feature = "supervisor")]
-            workers: matches
-                .remove_one("workers")
-                .expect("workers has a default"),
-            environment: matches.remove_one("environment"),
-            production: matches.get_flag("production"),
-            check_config: matches.get_flag("check-config"),
-        }
+        let command = Command::new(package.name).version(package.version);
+        let mut matches = Self::augment_args(command).get_matches();
+        Self::from_arg_matches_mut(&mut matches)
+            .unwrap_or_else(|error| error.exit())
     }
 }
 
@@ -161,20 +117,19 @@ impl Options {
 /// ```ignore
 /// lumenize::Edge::from_args(claviron::package!())?
 ///     .with_features::<RustRoutes>()
-///     .run()
+///     .serve()
 ///     .await
 /// ```
 ///
-/// Implementing it takes no code: `impl Role for Edge {}`. The role is still
-/// a [`Feature`], so another feature may name it and it is defined once.
-pub trait Role: Feature + Sized {
-    /// Define an instance of this package in this role, with the given
-    /// options.
+/// The role selects the features its instance starts with.
+pub trait Role: Sized {
+    type Features: Feature;
+
+    /// Define an instance in this role with the given options.
     fn configure(
-        package: Package,
-        options: Options,
+        options: Options
     ) -> Claviron<impl FnOnce(&AppState) -> registry::Result<()>> {
-        Claviron::configure(package, options).with_features::<Self>()
+        Claviron::configure(options).with_features::<Self::Features>()
     }
 
     /// Define an instance of this package in this role, with the options on
@@ -184,7 +139,7 @@ pub trait Role: Feature + Sized {
         package: Package
     ) -> crate::Result<Claviron<impl FnOnce(&AppState) -> registry::Result<()>>>
     {
-        Ok(Claviron::from_args(package)?.with_features::<Self>())
+        Ok(Claviron::from_args(package)?.with_features::<Self::Features>())
     }
 }
 
@@ -211,25 +166,13 @@ pub trait Role: Feature + Sized {
 pub struct Claviron<R = fn(&AppState) -> registry::Result<()>> {
     server: Server<R>,
     options: Options,
-    package: Package,
     fleet: Option<FleetName>,
 }
 
 impl Claviron {
-    /// Define an instance of this package with the given options.
-    pub fn configure(
-        package: Package,
-        options: Options,
-    ) -> Claviron<impl FnOnce(&AppState) -> registry::Result<()>> {
-        // The build is the binary's own, so it is there before any feature.
-        let version = package.version;
-        let server = Server::new().register(move |state: &AppState| {
-            state
-                .registry_ref()
-                .insert(Arc::new(ApplicationBuild { version }))
-                .map(|_| ())
-        });
-        Claviron { server, options, package, fleet: None }
+    /// Define an instance with the given options.
+    pub fn configure(options: Options) -> Self {
+        Self { server: Server::new(), options, fleet: None }
     }
 
     /// Define an instance of this package with the options on the command
@@ -239,7 +182,18 @@ impl Claviron {
         package: Package
     ) -> crate::Result<Claviron<impl FnOnce(&AppState) -> registry::Result<()>>>
     {
-        Ok(Self::configure(package, Options::from_args(package)))
+        let mut options = Options::from_args(package);
+        options.application_version = Some(package.version);
+        if options.name.is_none() {
+            options.name =
+                Some(package.name.parse::<ServerName>().map_err(|error| {
+                    crate::Error::Other(format!(
+                        "package name {:?} cannot name the instance: {error}; give it a name",
+                        package.name
+                    ))
+                })?);
+        }
+        Ok(Self::configure(options))
     }
 }
 
@@ -273,45 +227,40 @@ where
                 Ok(())
             }),
             options: self.options,
-            package: self.package,
             fleet: self.fleet,
         }
     }
 
-    /// Check or serve, as the options say.
+    /// Alias for [`serve`](Self::serve).
     pub async fn run(self) -> crate::Result<()> {
-        if self.options.check_config {
-            self.check().await
-        } else {
-            self.serve().await
-        }
+        self.serve().await
     }
 
     /// Read the configuration the way [`serve`](Self::serve) would and report
     /// whether it holds. Nothing runs: no listener, no worker, no background
     /// work.
     pub async fn check(self) -> crate::Result<()> {
-        self.into_server()?.check_config().await
+        self.into_server().check_config().await
     }
 
-    /// Boot the instance and serve until it is asked to stop.
+    /// Boot the instance and serve until it is asked to stop. If the options
+    /// select a configuration check, validate and return before serving.
     pub async fn serve(self) -> crate::Result<()> {
-        self.into_server()?.serve().await
+        if self.options.check_config {
+            self.check().await
+        } else {
+            self.into_server().serve().await
+        }
     }
 
-    fn into_server(self) -> crate::Result<Server<R>> {
-        let Self { server, options, package, fleet } = self;
-        let name = match options.name {
-            Some(name) => name,
-            None => package.name.parse::<ServerName>().map_err(|error| {
-                Error::Other(format!(
-                    "package name {:?} cannot name the instance: {error}; give it a name",
-                    package.name
-                ))
-            })?,
-        };
-        let mut server_options =
-            ServerOptions::new().config_dir(options.config_dir).name(name);
+    fn into_server(self) -> Server<R> {
+        let Self { server, options, fleet } = self;
+        let mut server_options = ServerOptions::new()
+            .config_dir(options.config_dir)
+            .environment(options.environment);
+        if let Some(name) = options.name {
+            server_options = server_options.name(name);
+        }
         if let Some(fleet) = options.fleet.or(fleet) {
             server_options = server_options.fleet_name(fleet);
         }
@@ -319,13 +268,16 @@ where
         {
             server_options = server_options.workers(options.workers);
         }
-        server_options = match (options.production, options.environment) {
-            (true, _) => server_options.production(),
-            (false, Some(environment)) => {
-                server_options.environment(environment)
-            }
-            (false, None) => server_options,
+        let server = if let Some(version) = options.application_version {
+            server.with_definitions(move |state| {
+                state
+                    .registry_ref()
+                    .insert(Arc::new(ApplicationBuild { version }))
+                    .map(|_| ())
+            })
+        } else {
+            server
         };
-        Ok(server.options(server_options))
+        server.options(server_options)
     }
 }
