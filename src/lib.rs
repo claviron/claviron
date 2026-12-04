@@ -71,8 +71,16 @@ pub use error::{Error, Result};
 pub use orbitive;
 #[cfg(feature = "warp")]
 pub use warp;
+#[cfg(feature = "server")]
+mod builder;
 #[cfg(feature = "clients")]
 pub mod clients;
+#[cfg(feature = "server")]
+pub use builder::{Claviron, Options, Package, Role};
+#[cfg(feature = "runtime")]
+pub mod feature;
+#[cfg(feature = "runtime")]
+pub use feature::{Definition, Feature};
 #[cfg(feature = "supervisor")]
 pub use server::Workers;
 #[cfg(feature = "server")]

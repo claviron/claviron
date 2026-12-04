@@ -73,15 +73,37 @@ creates the process `AppState`, selects standalone/master/worker identity,
 configures logging and dotenv policy, registers the built-in provider
 composition selected by Cargo features, and runs the Continuo lifecycle.
 
-`ServerOptions::build()` prepares a `Server` without I/O or execution.
-Applications append registrations with `.register(app::bootstrap)` or
-`.with_services::<(FirstService, SecondService)>()`. The typed form uses
-Continuo's `Register<AppState>` contract; it does not require a default
-provider constructor. Both forms compose in declaration order after built-in
-registration in each process, stop on the first failure, and retain previously
-registered instances. They neither configure nor start services. The builder's
-callback type is inferred, so callers use `let server = ...` rather than fixing
-it to the default `Server` type.
+A binary defines its instance with `Claviron`
+([FEATURE_DEFINITION](docs/design/FEATURE_DEFINITION.md)):
+`Claviron::from_args(claviron::package!())?.with_features::<(A, B)>().run()`.
+`Claviron` is a builder over `Server`; nothing of it remains once the instance
+runs. `package!()` is the binary's own Cargo package, which names the instance
+by default and is recorded as its build. `Options` holds what every binary
+takes, and `from_args` reads it from the command line behind the `cli` Cargo
+feature. `run` checks or serves as the options say; the choice is made before
+the instance exists, because a check opens none of the files a running service
+owns.
+
+A feature is a type implementing `Feature`, selected by name. Its `define`
+receives a `Definition` and adds to the instance: a component, a value, a
+capability, another feature, and Claviron's own kinds, each a method that
+exists only when its Cargo feature is compiled in (`routable` and
+`route_directive` with `edge`, `application_runtime` with `application`). A
+feature is defined once per instance, in declaration order, after built-in
+registration and in each process. A `Role` is a feature a binary starts from.
+`Definition::new` is public for a host that assembles an instance itself, as
+the runner does.
+
+`Server` remains the machinery under it, and the earlier entry points still
+work: `ServerOptions::build()` prepares a `Server` without I/O or execution,
+and `.register(callback)` or `.with_services::<(First, Second)>()` append
+registrations through Continuo's `Register<AppState>` contract.
+`Server::with_features` takes features on that path. All forms compose in
+declaration order after built-in registration in each process, stop on the
+first failure, and retain previously registered instances. They neither
+configure nor start services. The builder's callback type is inferred, so
+callers use `let server = ...` rather than fixing it to the default `Server`
+type.
 
 `Server::workers` and `ServerOptions::workers` accept a count or
 `Workers::Available`. The latter is resolved once at primary initialization using

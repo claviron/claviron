@@ -5,7 +5,7 @@ categories = ["web-programming::http-server", "asynchronous", "network-programmi
 description = "Build around your application. Run existing apps alongside Rust and move one route at a time."
 authors.workspace = true
 edition.workspace = true
-version = "0.2.8"
+version = "0.2.9"
 publish.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -164,6 +164,9 @@ hosting = ["tls", "db", "dep:claviron-hosting", "claviron-edge?/db"]
 geoip = ["dep:claviron-geoip", "claviron-transport?/geoip"]
 tasks = ["dep:claviron-tasks", "dep:tokio-util", "claviron-files?/tasks"]
 sys = ["dep:claviron-sys"]
+# `Claviron::from_args`: the standard options every binary takes, parsed from
+# the command line. Without it a binary fills `Options` itself.
+cli = ["server", "dep:clap"]
 
 [dependencies]
 # ── Internal workspace crates ───────────────────────────────────────────
@@ -197,6 +200,7 @@ tokio = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true, features = ["rt"] }
 
 # ── Serialization & parsing ─────────────────────────────────────────────
+clap = { workspace = true, optional = true }
 serde = { workspace = true, optional = true, features = ["derive"] }
 serde_json.workspace = true
 serde_yaml.workspace = true

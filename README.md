@@ -66,7 +66,7 @@ can keep its existing runtime and move on its own schedule.
 
 ## Design contracts
 
-- [Role composition](docs/design/ROLE_COMPOSITION.md) · [Hot pipeline](docs/design/HOT_PIPELINE.md) · [Edge backends](docs/design/EDGE_BACKENDS.md) · [ALPN routing](docs/design/ALPN_ROUTING.md)
+- [Role composition](docs/design/ROLE_COMPOSITION.md) · [Feature definition](docs/design/FEATURE_DEFINITION.md) · [Hot pipeline](docs/design/HOT_PIPELINE.md) · [Edge backends](docs/design/EDGE_BACKENDS.md) · [ALPN routing](docs/design/ALPN_ROUTING.md)
 - [Early data](docs/design/EARLY_DATA_POLICY.md) · [Connection hijack](docs/design/CONNECTION_HIJACK.md) · [Lifetime policy](docs/design/LIFETIME_POLICY.md)
 - [Graceful ownership](docs/design/GRACEFUL_OWNERSHIP.md) · [Hot client pool](docs/design/HOT_CLIENT_POOL.md) · [Worker adoption](docs/design/WORKER_ADOPTION.md) · [Incarnation masking](docs/design/INCARNATION_MASKING.md)
 - [Fleet awareness](docs/design/FLEETAWARE.md) · [Orbit Link](docs/design/ORBIT_LINK.md) · [Link Invoke](docs/design/LINK_INVOKE.md)
@@ -77,22 +77,29 @@ can keep its existing runtime and move on its own schedule.
 Start with the [Edge example](https://github.com/claviron/examples/tree/main/edge-server)
 or the [Edge configuration guide](crates/edge/README.md).
 
-Add ACME certificate automation and gRPC administration with typed service
-registration. DNS plugs into the same lifecycle through its registration
-function. Use compatible releases of the three backend crates and enable their
-server features.
+Your binary says what its instance has by naming features. DNS, ACME
+certificate automation and gRPC administration are three of them, each from
+its own crate. Use compatible releases of the three, enable their server
+features, and enable `cli` on `claviron` for the command line every Claviron
+binary shares.
 
 ```rust
-async fn main() -> Result<()> {
-    Server::new()
-        .config_dir("config")
-        .workers(Workers::Available)
-        .with_services::<(AcmeService, GrpcAdmin)>()
-        .register(claviron_dns::register)
-        .serve()
+use claviron::Claviron;
+use claviron_acme::Acme;
+use claviron_dns::Dns;
+use claviron_grpc::Grpc;
+
+#[tokio::main]
+async fn main() -> claviron::Result<()> {
+    Claviron::from_args(claviron::package!())?
+        .with_features::<(Dns, Acme, Grpc)>()
+        .run()
         .await
 }
 ```
+
+What you write yourself is a feature too: a type in your binary that says what
+it adds. See [Feature definition](docs/design/FEATURE_DEFINITION.md).
 
 [ACME](https://github.com/claviron/acme) · [gRPC administration](https://github.com/claviron/grpc) · [DNS](https://github.com/claviron/dns) · [Runnable examples](https://github.com/claviron/examples)
 

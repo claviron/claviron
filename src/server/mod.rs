@@ -428,6 +428,22 @@ where
         self.register(C::register)
     }
 
+    /// Give the instance its features: one type, or a tuple of them.
+    ///
+    /// Each is defined once, in declaration order, after built-in
+    /// registration and in each process role. See [`crate::Feature`].
+    pub fn with_features<F>(
+        self
+    ) -> Server<impl FnOnce(&AppState) -> registry::Result<()>>
+    where
+        F: crate::Feature,
+    {
+        self.register(|state: &AppState| {
+            crate::Definition::new(state)?.feature::<F>()?;
+            Ok(())
+        })
+    }
+
     pub fn initialize(self) -> registry::Result<AppState> {
         self.initialize_as(false)
     }

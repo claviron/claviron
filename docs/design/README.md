@@ -7,6 +7,8 @@ contracts, not protocol standards or chronological decision records.
 
 - [ROLE_COMPOSITION](ROLE_COMPOSITION.md): compose runtime capabilities into different
   application roles and deployments while preserving their ownership contracts.
+- [FEATURE_DEFINITION](FEATURE_DEFINITION.md): how a binary writes its selection
+  down, what a feature is, and what its definition may add.
 
 ## Application and transport
 
