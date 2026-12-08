@@ -76,7 +76,7 @@ mod builder;
 #[cfg(feature = "clients")]
 pub mod clients;
 #[cfg(feature = "server")]
-pub use builder::{Claviron, Options, Package, Role};
+pub use builder::{Claviron, Options, Role};
 #[cfg(feature = "runtime")]
 pub mod feature;
 #[cfg(feature = "runtime")]

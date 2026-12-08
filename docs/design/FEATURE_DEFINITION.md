@@ -39,20 +39,19 @@ there; whatever is the same in every binary does not.
 ```rust
 #[tokio::main]
 async fn main() -> claviron::Result<()> {
-    Claviron::from_args(claviron::package!())?
+    Claviron::from_args()?
         .with_features::<(RustRoutes, Php)>()
         .run()
         .await
 }
 ```
 
-- `package!()` is the binary's own Cargo package. It is a macro because only
-  code expanded in the binary reads the binary's metadata. It names the
-  instance by default and records the build.
 - `from_args` reads the options every binary takes: the configuration
   directory, the instance and fleet names, workers, the environment, and
-  whether to check or serve. It needs the `cli` Cargo feature. A binary with a
-  command line of its own fills `Options` and calls `Claviron::configure`.
+  whether to check or serve. It needs the `cli` Cargo feature and uses the
+  executable name by default. A binary with its own command line fills
+  `Options` and calls `Claviron::configure`. It can supply `application_version`
+  for management clients.
 - `with_features` takes types only: one, or a tuple. What a binary adds of its
   own is a feature it names, in a file named for what it is. There is no
   registration callback and no file that lists registrations.
@@ -87,7 +86,7 @@ A role selects the features an instance starts with
 ([ROLE_COMPOSITION](ROLE_COMPOSITION.md)). A binary says it in its first word:
 
 ```rust
-lumenize::Edge::from_args(claviron::package!())?
+lumenize::Edge::from_args()?
     .with_features::<RustRoutes>()
     .serve()
     .await

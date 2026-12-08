@@ -121,7 +121,7 @@ fn a_route_directive_is_refused_without_an_edge() {
 #[cfg(feature = "cli")]
 #[allow(dead_code)]
 async fn the_documented_entry_point() -> crate::Result<()> {
-    crate::Claviron::from_args(crate::package!())?
+    crate::Claviron::from_args()?
         .in_fleet("example")
         .with_features::<(First, Second)>()
         .run()

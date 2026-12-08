@@ -200,7 +200,7 @@ tokio = { workspace = true, optional = true }
 tokio-util = { workspace = true, optional = true, features = ["rt"] }
 
 # ── Serialization & parsing ─────────────────────────────────────────────
-clap = { workspace = true, features = ["derive"], optional = true }
+clap = { workspace = true, features = ["derive", "string"], optional = true }
 serde = { workspace = true, optional = true, features = ["derive"] }
 serde_json.workspace = true
 serde_yaml.workspace = true

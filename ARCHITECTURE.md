@@ -75,14 +75,13 @@ composition selected by Cargo features, and runs the Continuo lifecycle.
 
 A binary defines its instance with `Claviron`
 ([FEATURE_DEFINITION](docs/design/FEATURE_DEFINITION.md)):
-`Claviron::from_args(claviron::package!())?.with_features::<(A, B)>().run()`.
+`Claviron::from_args()?.with_features::<(A, B)>().serve()`.
 `Claviron` is a builder over `Server`; nothing of it remains once the instance
-runs. `package!()` is the binary's own Cargo package, which names the instance
-by default and is recorded as its build. `Options` holds what every binary
-takes, and `from_args` reads it from the command line behind the `cli` Cargo
-feature. `run` checks or serves as the options say; the choice is made before
-the instance exists, because a check opens none of the files a running service
-owns.
+runs. `from_args` reads the shared `Options` behind the `cli` Cargo feature and
+uses the executable name by default. An application may set
+`Options::application_version` for management clients. `serve` checks or starts
+the instance according to its options. A configuration check opens none of the
+files a running service owns.
 
 A feature is a type implementing `Feature`, selected by name. Its `define`
 receives a `Definition` and adds to the instance: a component, a value, a

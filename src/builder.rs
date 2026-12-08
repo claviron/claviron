@@ -14,27 +14,6 @@ use claviron_runtime::{AppState, ApplicationBuild, FleetName, ServerName};
 use crate::server::{Server, ServerOptions};
 use crate::{Definition, Feature};
 
-/// The binary's own Cargo package. Write it with [`package!`](crate::package).
-#[derive(Clone, Copy, Debug)]
-pub struct Package {
-    pub name: &'static str,
-    pub version: &'static str,
-}
-
-/// The package this is written in: its name and version.
-///
-/// A macro, because only code expanded in the binary reads the binary's own
-/// Cargo metadata; a function here would read Claviron's.
-#[macro_export]
-macro_rules! package {
-    () => {
-        $crate::Package {
-            name: ::core::env!("CARGO_PKG_NAME"),
-            version: ::core::env!("CARGO_PKG_VERSION"),
-        }
-    };
-}
-
 /// The options every Claviron binary takes.
 ///
 /// [`Claviron::from_args`] reads them from the command line. A binary with a
@@ -96,13 +75,10 @@ impl Default for Options {
 
 #[cfg(feature = "cli")]
 impl Options {
-    /// Read the options from the process's command line. `--help`,
-    /// `--version` and a malformed line end the process, as they do for any
-    /// command.
-    fn from_args(package: Package) -> Self {
+    fn from_args(executable_name: &str) -> Self {
         use clap::{Args, Command, FromArgMatches};
 
-        let command = Command::new(package.name).version(package.version);
+        let command = Command::new(executable_name.to_owned());
         let mut matches = Self::augment_args(command).get_matches();
         Self::from_arg_matches_mut(&mut matches)
             .unwrap_or_else(|error| error.exit())
@@ -115,7 +91,7 @@ impl Options {
 /// first word, and names what it adds of its own after it:
 ///
 /// ```ignore
-/// lumenize::Edge::from_args(claviron::package!())?
+/// lumenize::Edge::from_args()?
 ///     .with_features::<RustRoutes>()
 ///     .serve()
 ///     .await
@@ -132,14 +108,12 @@ pub trait Role: Sized {
         Claviron::configure(options).with_features::<Self::Features>()
     }
 
-    /// Define an instance of this package in this role, with the options on
-    /// the command line.
+    /// Define an instance in this role using the command-line options.
     #[cfg(feature = "cli")]
-    fn from_args(
-        package: Package
-    ) -> crate::Result<Claviron<impl FnOnce(&AppState) -> registry::Result<()>>>
+    fn from_args()
+    -> crate::Result<Claviron<impl FnOnce(&AppState) -> registry::Result<()>>>
     {
-        Ok(Claviron::from_args(package)?.with_features::<Self::Features>())
+        Ok(Claviron::from_args()?.with_features::<Self::Features>())
     }
 }
 
@@ -157,7 +131,7 @@ pub trait Role: Sized {
 /// #     fn define(_: &mut Definition<'_>) -> registry::Result<()> { Ok(()) }
 /// # }
 /// # async fn main_() -> claviron::Result<()> {
-/// Claviron::from_args(claviron::package!())?
+/// Claviron::from_args()?
 ///     .with_features::<(Routes, Php)>()
 ///     .run()
 ///     .await
@@ -175,23 +149,30 @@ impl Claviron {
         Self { server: Server::new(), options, fleet: None }
     }
 
-    /// Define an instance of this package with the options on the command
-    /// line.
+    /// Define an instance using the command-line options. The executable
+    /// name supplies the default instance name.
     #[cfg(feature = "cli")]
-    pub fn from_args(
-        package: Package
-    ) -> crate::Result<Claviron<impl FnOnce(&AppState) -> registry::Result<()>>>
-    {
-        let mut options = Options::from_args(package);
-        options.application_version = Some(package.version);
+    pub fn from_args() -> crate::Result<Self> {
+        let path = std::env::current_exe().map_err(|error| {
+            crate::Error::Other(format!(
+                "could not locate the executable: {error}"
+            ))
+        })?;
+        let name = path.file_stem().and_then(|name| name.to_str()).ok_or_else(
+            || {
+                crate::Error::Other(format!(
+                    "could not read an executable name from {}",
+                    path.display()
+                ))
+            },
+        )?;
+        let mut options = Options::from_args(name);
         if options.name.is_none() {
-            options.name =
-                Some(package.name.parse::<ServerName>().map_err(|error| {
-                    crate::Error::Other(format!(
-                        "package name {:?} cannot name the instance: {error}; give it a name",
-                        package.name
-                    ))
-                })?);
+            options.name = Some(name.parse::<ServerName>().map_err(|error| {
+                crate::Error::Other(format!(
+                    "executable name {name:?} cannot name the instance: {error}; supply --name"
+                ))
+            })?);
         }
         Ok(Self::configure(options))
     }

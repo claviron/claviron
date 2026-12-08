@@ -77,23 +77,20 @@ can keep its existing runtime and move on its own schedule.
 Start with the [Edge example](https://github.com/claviron/examples/tree/main/edge-server)
 or the [Edge configuration guide](crates/edge/README.md).
 
-Your binary says what its instance has by naming features. DNS, ACME
-certificate automation and gRPC administration are three of them, each from
-its own crate. Use compatible releases of the three, enable their server
-features, and enable `cli` on `claviron` for the command line every Claviron
-binary shares.
+Compose an Edge with DNS, ACME certificate automation and gRPC administration.
+Use compatible releases of the three crates with their server features enabled.
 
 ```rust
-use claviron::Claviron;
+use claviron::Server;
 use claviron_acme::Acme;
 use claviron_dns::Dns;
 use claviron_grpc::Grpc;
 
 #[tokio::main]
 async fn main() -> claviron::Result<()> {
-    Claviron::from_args(claviron::package!())?
+    Server::new()
         .with_features::<(Dns, Acme, Grpc)>()
-        .run()
+        .serve()
         .await
 }
 ```
