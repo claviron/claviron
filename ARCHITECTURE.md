@@ -405,8 +405,8 @@ state. Runtime age remains the worker's age and is not reset by adoption.
 
 Server setup applies inherited process values → `.env` →
 `.env.<environment>` from the application working directory. `ServerOptions`
-selects the environment, defaulting to `production`; an embedding CLI may
-expose it as `--environment`. Worker bootstrap preserves that selection even
+selects the environment, defaulting to `local`. The built-in CLI exposes
+`--environment NAME`. Worker bootstrap preserves that selection even
 though workers do not inherit the application's CLI. Hostname remains physical
 identity, not deployment selection. Existing optional files are read through
 Dotenw; invalid/unreadable files reject startup, missing layers are skipped.

@@ -51,8 +51,3 @@ contracts, not protocol standards or chronological decision records.
   cloud cluster or automatic distributed singleton.
 - [ORBIT_LINK](ORBIT_LINK.md): named application traffic over bounded inboxes
   and asynchronous SHM streams, with process-local resource ownership.
-
-## Environment
-
-- [PRODUCTION_ENVIRONMENT](PRODUCTION_ENVIRONMENT.md): explicit environment
-  selection and configuration ownership, separate from process-env hygiene.

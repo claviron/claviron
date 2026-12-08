@@ -83,22 +83,20 @@ features is a feature.
 
 ## A role
 
-Some features are not added to an instance; the instance starts from them.
-That is a role ([ROLE_COMPOSITION](ROLE_COMPOSITION.md)), and a binary says it
-in its first word:
+A role selects the features an instance starts with
+([ROLE_COMPOSITION](ROLE_COMPOSITION.md)). A binary says it in its first word:
 
 ```rust
 lumenize::Edge::from_args(claviron::package!())?
     .with_features::<RustRoutes>()
-    .run()
+    .serve()
     .await
 ```
 
-A role is a feature that names the features it stands on: `lumenize::Edge` is
-Laravel on an Edge and brings the PHP engines itself. Declaring one takes no
-code, `impl Role for Edge {}`, and gives the type `configure` and `from_args`,
-which return the same `Claviron` builder. Because it is still a feature,
-another feature may name it, and it is defined once.
+`Role::Features` names the initial feature or tuple. Both `configure` and
+`from_args` return the same `Claviron` builder with those features selected.
+`lumenize::Edge` starts a Laravel Edge. An existing Edge can add the same
+Laravel integration through the `lumenize::Laravel` feature.
 
 Whether a feature comes from a crate or is written in the binary makes no
 difference to the contract.

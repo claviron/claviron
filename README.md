@@ -70,7 +70,7 @@ can keep its existing runtime and move on its own schedule.
 - [Early data](docs/design/EARLY_DATA_POLICY.md) · [Connection hijack](docs/design/CONNECTION_HIJACK.md) · [Lifetime policy](docs/design/LIFETIME_POLICY.md)
 - [Graceful ownership](docs/design/GRACEFUL_OWNERSHIP.md) · [Hot client pool](docs/design/HOT_CLIENT_POOL.md) · [Worker adoption](docs/design/WORKER_ADOPTION.md) · [Incarnation masking](docs/design/INCARNATION_MASKING.md)
 - [Fleet awareness](docs/design/FLEETAWARE.md) · [Orbit Link](docs/design/ORBIT_LINK.md) · [Link Invoke](docs/design/LINK_INVOKE.md)
-- [Production environment](docs/design/PRODUCTION_ENVIRONMENT.md) · [All design contracts](docs/design/README.md)
+- [All design contracts](docs/design/README.md)
 
 ## Build your own Edge
 
