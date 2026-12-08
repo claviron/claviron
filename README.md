@@ -78,19 +78,20 @@ Start with the [Edge example](https://github.com/claviron/examples/tree/main/edg
 or the [Edge configuration guide](crates/edge/README.md).
 
 Compose an Edge with DNS, ACME certificate automation and gRPC administration.
-Use compatible releases of the three crates with their server features enabled.
+Enable `cli`, `edge` and either `sqlite` or `postgres` in `claviron`. Enable
+`server` in DNS and gRPC, and `http-0` in ACME for HTTP-01 challenges.
 
 ```rust
-use claviron::Server;
+use claviron::Claviron;
 use claviron_acme::Acme;
 use claviron_dns::Dns;
 use claviron_grpc::Grpc;
 
 #[tokio::main]
 async fn main() -> claviron::Result<()> {
-    Server::new()
+    Claviron::from_args()?
         .with_features::<(Dns, Acme, Grpc)>()
-        .serve()
+        .run()
         .await
 }
 ```
